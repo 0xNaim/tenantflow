@@ -28,4 +28,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO tenantflow_app;
 
 -- The migration bookkeeping table is not the app's business.
-REVOKE ALL ON TABLE "_prisma_migrations" FROM tenantflow_app;
+-- Guarded: the table doesn't exist in Prisma's shadow database.
+DO $$
+BEGIN
+  IF to_regclass('"_prisma_migrations"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE "_prisma_migrations" FROM tenantflow_app;
+  END IF;
+END
+$$;

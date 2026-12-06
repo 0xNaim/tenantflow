@@ -74,6 +74,8 @@ model Tenant {
   invitations Invitation[]
   projects    Project[]
   auditLogs   AuditLog[]
+
+  activeSessions Session[] @relation("SessionActiveTenant")
 }
 
 model Membership {
@@ -157,6 +159,7 @@ model RolePermission {
 model Session {
   id                 String        @id @default(cuid())
   userId             String
+  activeTenantId     String?
   status             SessionStatus @default(ACTIVE)
   userAgent          String?
   ipAddress          String?
@@ -168,9 +171,12 @@ model Session {
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
+  activeTenant Tenant? @relation("SessionActiveTenant", fields: [activeTenantId], references: [id], onDelete: SetNull)
+
   refreshTokens RefreshToken[]
 
   @@index([userId, status])
+  @@index([activeTenantId])
   @@index([expiresAt])
 }
 

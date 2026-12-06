@@ -40,7 +40,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         status: 'ACTIVE',
         expiresAt: { gt: new Date() },
       },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, activeTenantId: true },
     });
 
     if (!session) {
@@ -50,6 +50,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     return {
       userId: session.userId,
       sessionId: session.id,
+      activeTenantId: session.activeTenantId,
     };
   }
 }

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -43,7 +44,7 @@ export class TenantsService {
     private readonly tenantTransactionService: TenantTransactionService,
   ) {}
 
-  async create(userId: string, dto: CreateTenantDto) {
+  async create(userId: string, sessionId: string, dto: CreateTenantDto) {
     const name = dto.name.trim();
 
     if (!name) {
@@ -168,6 +169,25 @@ export class TenantsService {
               roleId: ownerRole.id,
             },
           });
+
+          // Activate the newly created tenant for the current session.
+          const sessionUpdate = await tx.session.updateMany({
+            where: {
+              id: sessionId,
+              userId,
+              status: 'ACTIVE',
+              expiresAt: {
+                gt: new Date(),
+              },
+            },
+            data: {
+              activeTenantId: tenant.id,
+            },
+          });
+
+          if (sessionUpdate.count !== 1) {
+            throw new UnauthorizedException('Session is no longer active');
+          }
 
           // Assign permissions to default roles.
           const rolePermissionData = [
@@ -397,5 +417,102 @@ export class TenantsService {
         return tenant;
       },
     );
+  }
+
+  async switchActiveTenant(
+    userId: string,
+    sessionId: string,
+    tenantId: string,
+  ) {
+    return this.tenantTransactionService.withTenantContext(
+      userId,
+      tenantId,
+      async (tx) => {
+        const result = await tx.session.updateMany({
+          where: {
+            id: sessionId,
+            userId,
+            status: 'ACTIVE',
+            expiresAt: {
+              gt: new Date(),
+            },
+          },
+          data: {
+            activeTenantId: tenantId,
+          },
+        });
+
+        if (result.count !== 1) {
+          throw new UnauthorizedException('Session is no longer active');
+        }
+
+        const tenant = await tx.tenant.findUnique({
+          where: {
+            id: tenantId,
+          },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        });
+
+        if (!tenant) {
+          throw new NotFoundException('Tenant not found');
+        }
+
+        return {
+          message: 'Active tenant switched successfully',
+          activeTenant: tenant,
+        };
+      },
+    );
+  }
+
+  async getActiveTenant(userId: string, sessionId: string) {
+    const session = await this.prismaService.session.findFirst({
+      where: {
+        id: sessionId,
+        userId,
+        status: 'ACTIVE',
+        expiresAt: {
+          gt: new Date(),
+        },
+      },
+      select: {
+        activeTenantId: true,
+      },
+    });
+
+    if (!session) {
+      throw new UnauthorizedException('Session is no longer active');
+    }
+
+    if (!session.activeTenantId) {
+      return {
+        activeTenant: null,
+      };
+    }
+
+    const tenant = await this.tenantTransactionService.withTenantContext(
+      userId,
+      session.activeTenantId,
+      async (tx) =>
+        tx.tenant.findUnique({
+          where: {
+            id: session.activeTenantId!,
+          },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            createdAt: true,
+          },
+        }),
+    );
+
+    return {
+      activeTenant: tenant,
+    };
   }
 }

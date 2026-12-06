@@ -17,6 +17,7 @@ interface AuthenticatedRequest {
   user: {
     userId: string;
     sessionId: string;
+    activeTenantId: string | null;
   };
 }
 
@@ -27,12 +28,20 @@ export class TenantsController {
 
   @Post()
   create(@Req() req: AuthenticatedRequest, @Body() dto: CreateTenantDto) {
-    return this.tenantsService.create(req.user.userId, dto);
+    return this.tenantsService.create(req.user.userId, req.user.sessionId, dto);
   }
 
   @Get()
   findAll(@Req() req: AuthenticatedRequest) {
     return this.tenantsService.findAll(req.user.userId);
+  }
+
+  @Get('active')
+  getActiveTenant(@Req() req: AuthenticatedRequest) {
+    return this.tenantsService.getActiveTenant(
+      req.user.userId,
+      req.user.sessionId,
+    );
   }
 
   @Get(':tenantId')
@@ -50,5 +59,17 @@ export class TenantsController {
     @Body() dto: UpdateTenantDto,
   ) {
     return this.tenantsService.update(req.user.userId, tenantId, dto);
+  }
+
+  @Post(':tenantId/switch')
+  switchActiveTenant(
+    @Req() req: AuthenticatedRequest,
+    @Param('tenantId') tenantId: string,
+  ) {
+    return this.tenantsService.switchActiveTenant(
+      req.user.userId,
+      req.user.sessionId,
+      tenantId,
+    );
   }
 }
