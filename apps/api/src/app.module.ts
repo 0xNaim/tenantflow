@@ -10,6 +10,8 @@ import { ProjectsModule } from './projects/projects.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
 import { TenantsModule } from './tenants/tenants.module.js';
+import { MembersService } from './members/members.service.js';
+import { MembersModule } from './members/members.module.js';
 
 @Module({
   imports: [
@@ -46,6 +48,8 @@ import { TenantsModule } from './tenants/tenants.module.js';
     AuthModule,
     AuditModule,
     TenantsModule,
+    MembersModule,
   ],
+  providers: [MembersService],
 })
 export class AppModule {}
